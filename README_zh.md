@@ -179,6 +179,16 @@ zhs exam --type ai
 
 > **想考高分？** 建议先用 `zhs homework` 把该课程的平时作业全部做完：答对的题目与答案会写入本地答案缓存（`~/.zhs/cache/questions_bank.db`），考试遇到相同题目时可直接命中缓存作答。覆盖面最大的方式是启用外部题库（配置方式见[教程](docs/tutorial.md)），命中率明显高于仅靠作业缓存。
 
+### 听力练习
+
+使用两份本地文件，分别提供听力材料和题目图标播放的问题。选项按当前页面顺序输入。
+
+```bash
+zhs listen --material passage.mp3 --question-audio question.m4a --option "After graduation." --option "Before college." --answer 1
+```
+
+`--answer` 可选，用来核对你自己的选择。命令会显示两段英文转写和中文解析。已转写的内容可直接用 UTF-8 TXT 文件。[完整用法](docs/tutorial.md#65-听力练习)
+
 ## CLI 命令一览
 
 | 命令 | 说明 |
@@ -187,6 +197,7 @@ zhs exam --type ai
 | `zhs login` | 登录并保存 Cookie（扫码 / 账号密码） |
 | `zhs play` | 刷视频（支持知到 / Hike / AI，支持 `--url`） |
 | `zhs homework` | 写作业（知到作业 + AI 课程作业，支持 `--url`） |
+| `zhs listen` | 用本地音频或转写文本练习听力单选题 |
 | `zhs exam` | AI 课程考试（支持 `--url` 直接做某个考试） |
 | `zhs fetch` | 获取并保存课程列表（输出 `courseId`） |
 | `zhs cache` | 题库缓存管理（`export` 导出 / `import` 导入 JSON） |

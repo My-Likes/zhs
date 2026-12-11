@@ -181,6 +181,16 @@ zhs exam --type ai
 
 > **Want a high score?** Run `zhs homework` first to finish all regular homework for the course: correct answers are written to the local answer cache (`~/.zhs/cache/questions_bank.db`), so identical questions in the exam can be answered directly from cache. The highest-coverage option is an external question bank (setup in the [tutorial](docs/tutorial.md)), whose hit rate is much higher than homework cache alone.
 
+### Listening practice
+
+Use local files for the passage and the separately recorded question. Enter the options in the order shown on your screen.
+
+```bash
+zhs listen --material passage.mp3 --question-audio question.m4a --option "After graduation." --option "Before college." --answer 1
+```
+
+Use the optional `--answer` to check your own choice. The command displays both English transcripts and a Chinese explanation. Use UTF-8 TXT files if you already have transcripts. [Full instructions](docs/tutorial.md#65-听力练习)
+
 ## CLI Commands Overview
 
 | Command | Description |
@@ -189,6 +199,7 @@ zhs exam --type ai
 | `zhs login` | Login and save cookies (QR code / account-password) |
 | `zhs play` | Watch videos (supports Zhidao / Hike / AI, supports `--url`) |
 | `zhs homework` | Complete homework (Zhidao + AI course homework, supports `--url`) |
+| `zhs listen` | Practice listening questions from local audio or transcripts |
 | `zhs exam` | AI course exams (supports `--url` for specific exams) |
 | `zhs fetch` | Fetch and save course list (outputs `courseId`) |
 | `zhs cache` | Question bank cache management (`export` to JSON / `import` from JSON) |
