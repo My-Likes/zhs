@@ -256,6 +256,7 @@ ZHS 使用命令式 CLI 接口，所有命令通过 `zhs <command>` 调用：
 | `zhs login` | 登录（扫码 / 账号密码） | `zhs login` |
 | `zhs play` | 刷视频（知到/Hike/AI） | `zhs play -c 1000008156` |
 | `zhs homework` | 写作业（知到/AI） | `zhs homework -c 1000008156` |
+| `zhs listen` | 听力练习 | `zhs listen --help` |
 | `zhs exam` | AI 课程考试 | `zhs exam --ai-course 1001 --ai-class 2001` |
 | `zhs fetch` | 获取课程列表 | `zhs fetch` |
 
@@ -417,6 +418,18 @@ zhs homework -c 1000008156 --max-submit 3
 ```
 
 ---
+
+### 6.5 听力练习
+
+1. 准备两份本地文件。一份是完整听力材料，另一份是点击题目音频图标后播放的问题。两份文件都可使用 MP3、M4A、WAV、MP4 等音频容器，或 UTF-8 TXT 转写文本。音频文件每份最多 25 MB。
+2. 在 `~/.zhs/config.toml` 的 `[ai]` 填写 `api_key`、`base_url` 和解析用的 `model`。也可以使用 `OPENAI_API_KEY`，此时可通过 `OPENAI_BASE_URL` 指定服务地址。使用音频时，服务商需要同时提供语音转写与聊天补全接口。默认语音模型是 `gpt-transcribe`，可以用 `--transcription-model` 指定服务商支持的模型。
+3. 按当前页面顺序传入每个选项的完整文字。智慧树可能随机排列选项，命令里的 `--answer` 是你当前输入的 1 起始序号。
+
+```bash
+zhs listen --material passage.mp3 --question-audio question.m4a --option "After graduation." --option "Before college." --answer 1
+```
+
+命令将音频发送给配置的语音模型，再将转写交给聊天模型分析。终端会显示两个英文转写和带原文依据的中文解析，供你核对。该命令读取本地文件，无需登录知到，练习结果只显示在终端。
 
 ## 7. 课程考试：`zhs exam`
 
