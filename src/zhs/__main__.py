@@ -8,6 +8,7 @@
   zhs play                刷视频
   zhs exam                考试
   zhs homework            写作业
+  zhs listen              练习听力
   zhs fetch               获取课程列表
   zhs --version / -v      查看版本号
 
@@ -15,6 +16,9 @@
 为兼容现有测试（tests/cli/test_main.py 通过 patch("zhs.__main__._run_*") 注入 mock），
 所有从 cli 子包导入的函数均以带下划线前缀的别名暴露在模块命名空间。
 """
+
+from pathlib import Path
+from typing import Annotated
 
 import typer
 from loguru import logger
@@ -294,6 +298,37 @@ def play(
                 print(f"课程 {c} 处理失败: {e}")
     else:
         _run_all(session, config, validated_type)
+
+
+# ---------------------------------------------------------------------------
+# zhs listen
+# ---------------------------------------------------------------------------
+
+
+@app.command()
+def listen(
+    material: Annotated[Path, typer.Option(exists=True, dir_okay=False, readable=True, help="听力材料音频或 TXT")],
+    question_audio: Annotated[Path, typer.Option(exists=True, dir_okay=False, readable=True, help="问题音频或 TXT")],
+    option: Annotated[list[str], typer.Option(help="一个选项的完整文字，按当前页面顺序重复传入")],
+    answer: Annotated[int | None, typer.Option(min=1, help="你选的选项序号，从 1 开始")] = None,
+    transcription_model: Annotated[str, typer.Option(help="语音转写模型")] = "gpt-transcribe",
+) -> None:
+    """转写听力材料与问题，核对选项并解释原文依据。"""
+    from zhs.cli.services.listening_service import run_listening_practice
+    from zhs.exceptions import ZhsError
+
+    options = [text.strip() for text in option]
+    if len(options) < 2 or not all(options):
+        raise typer.BadParameter("至少提供两个非空选项", param_hint="--option")
+    if answer is not None and answer > len(options):
+        raise typer.BadParameter(f"请输入 1 到 {len(options)} 之间的序号", param_hint="--answer")
+
+    try:
+        config = ConfigManager().load()
+        run_listening_practice(config.ai, material, question_audio, options, answer, transcription_model)
+    except ZhsError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(1) from exc
 
 
 # ---------------------------------------------------------------------------
