@@ -184,6 +184,14 @@ paths:
     post:
       $ref: './operations/zhidao-homework/save-student-answer.yaml'
 
+  /studentExam/gateway/t/v1/answer/temporarySave:
+    post:
+      $ref: './operations/zhidao-homework/temporary-save.yaml'
+
+  /video/changeVideoLine:
+    get:
+      $ref: './operations/zhidao-homework/listening-source.yaml'
+
   /studentExam/gateway/t/v1/answer/submit:
     post:
       $ref: './operations/zhidao-homework/answer-submit.yaml'
