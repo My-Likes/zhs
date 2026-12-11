@@ -183,6 +183,8 @@ zhs exam --type ai
 
 ### Listening practice
 
+Use `zhs listen --url "ZHIDAO_HOMEWORK_PAGE_URL" --inspect --export listening-files` to read and export questions, options, and audio attachments. Omit `--inspect` to preview answers with evidence. Add `--save` to save draft answers.
+
 Use local files for the passage and the separately recorded question. Enter the options in the order shown on your screen.
 
 ```bash
@@ -199,7 +201,7 @@ Use the optional `--answer` to check your own choice. The command displays both 
 | `zhs login` | Login and save cookies (QR code / account-password) |
 | `zhs play` | Watch videos (supports Zhidao / Hike / AI, supports `--url`) |
 | `zhs homework` | Complete homework (Zhidao + AI course homework, supports `--url`) |
-| `zhs listen` | Practice listening questions from local audio or transcripts |
+| `zhs listen` | Practice listening questions from Zhidao homework or local audio |
 | `zhs exam` | AI course exams (supports `--url` for specific exams) |
 | `zhs fetch` | Fetch and save course list (outputs `courseId`) |
 | `zhs cache` | Question bank cache management (`export` to JSON / `import` from JSON) |

@@ -181,6 +181,8 @@ zhs exam --type ai
 
 ### 听力练习
 
+用 `zhs listen --url "知到作业答题页链接" --inspect --export listening-files` 可以读取并导出题目、选项和音频。去掉 `--inspect` 后会生成答案预览，添加 `--save` 可暂存选项。
+
 使用两份本地文件，分别提供听力材料和题目图标播放的问题。选项按当前页面顺序输入。
 
 ```bash
@@ -197,7 +199,7 @@ zhs listen --material passage.mp3 --question-audio question.m4a --option "After 
 | `zhs login` | 登录并保存 Cookie（扫码 / 账号密码） |
 | `zhs play` | 刷视频（支持知到 / Hike / AI，支持 `--url`） |
 | `zhs homework` | 写作业（知到作业 + AI 课程作业，支持 `--url`） |
-| `zhs listen` | 用本地音频或转写文本练习听力单选题 |
+| `zhs listen` | 从知到作业链接或本地音频练习听力 |
 | `zhs exam` | AI 课程考试（支持 `--url` 直接做某个考试） |
 | `zhs fetch` | 获取并保存课程列表（输出 `courseId`） |
 | `zhs cache` | 题库缓存管理（`export` 导出 / `import` 导入 JSON） |
