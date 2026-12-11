@@ -1,0 +1,32 @@
+tags: [知到-作业]
+summary: 暂存作业
+operationId: homeworkTemporarySave
+description: 已用 saveStudentAnswer 逐题保存后，记录当前答题进度。
+x-zhs-service: homework
+x-zhs-status: code-only
+x-zhs-crypto:
+  key: exam_key
+  iv: 1g3qqdh4jvbskb9x
+  cipherField: secretStr
+  plaintextIn: json
+  plainSchema:
+    type: object
+    required: [recruitId, examId, stuExamId, achieveCount]
+    properties:
+      recruitId:
+        type: string
+      examId:
+        type: string
+      stuExamId:
+        type: string
+      achieveCount:
+        type: string
+        description: 已作答的题目数量
+  example:
+    recruitId: '<recruitId>'
+    examId: '<examId>'
+    stuExamId: '<studentExamId>'
+    achieveCount: '<answerCount>'
+responses:
+  '200':
+    description: 网页以 status 200 判断暂存请求成功。

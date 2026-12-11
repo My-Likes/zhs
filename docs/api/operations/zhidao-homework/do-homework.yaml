@@ -48,6 +48,9 @@ responses:
   '200':
     description: |
       成功（`status == "200"`），题目在 `rt.examBase.workExamParts[].questionDtos[]`。
+      听力训练大题的 `questionType.id` 是 10，可在 `questionChildrens` 下包含单选小题。
+      大题与小题的 `questionDatas` 可分别包含材料音频和问题音频。
+      附件使用 `suffix` 表示格式，使用 `url` 或 `interfaceDataId` 标识媒体。
 
       > **验证码**：风控触发时仍返回 `status: "200"`，但会额外返回 `code: "-12"`
       > （`msg` 为"弹出滑块验证"），此时需先完成易盾点选验证码，再调用

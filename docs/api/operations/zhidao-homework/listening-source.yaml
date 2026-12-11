@@ -1,0 +1,34 @@
+tags: [知到-作业]
+summary: 获取听力播放器的音频地址
+operationId: homeworkListeningSource
+description: 作业附件只有资源 ID 时，听力播放器用该 ID 请求音频地址。
+x-zhs-service: newbase
+x-zhs-status: code-only
+parameters:
+  - name: videoID
+    in: query
+    required: true
+    schema:
+      type: string
+    description: 题目附件的 interfaceDataId
+  - name: lineID
+    in: query
+    required: true
+    schema:
+      type: integer
+      enum: [12]
+    description: 作业听力播放器使用的线路
+  - name: uuid
+    in: query
+    required: true
+    schema:
+      type: string
+    description: 当前登录会话的 UUID
+  - name: jsonpCallBack
+    in: query
+    schema:
+      type: string
+    description: JSONP 回调名称
+responses:
+  '200':
+    description: JSON 或 JSONP 对象的 result 字段包含播放器使用的音频地址。
