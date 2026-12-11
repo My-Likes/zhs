@@ -307,23 +307,51 @@ def play(
 
 @app.command()
 def listen(
-    material: Annotated[Path, typer.Option(exists=True, dir_okay=False, readable=True, help="听力材料音频或 TXT")],
-    question_audio: Annotated[Path, typer.Option(exists=True, dir_okay=False, readable=True, help="问题音频或 TXT")],
-    option: Annotated[list[str], typer.Option(help="一个选项的完整文字，按当前页面顺序重复传入")],
+    material: Annotated[Path | None, typer.Option(exists=True, dir_okay=False, readable=True, help="听力材料")] = None,
+    question_audio: Annotated[
+        Path | None, typer.Option(exists=True, dir_okay=False, readable=True, help="问题音频或 TXT")
+    ] = None,
+    option: Annotated[list[str] | None, typer.Option(help="按页面顺序输入一个完整选项，可重复")] = None,
     answer: Annotated[int | None, typer.Option(min=1, help="你选的选项序号，从 1 开始")] = None,
     transcription_model: Annotated[str, typer.Option(help="语音转写模型")] = "gpt-transcribe",
+    url: Annotated[str | None, typer.Option(help="从浏览器复制的知到作业答题页链接")] = None,
+    export: Annotated[Path | None, typer.Option(file_okay=False, help="导出题目和音频到新目录")] = None,
+    inspect_only: Annotated[bool, typer.Option("--inspect", help="只读取题目和附件")] = False,
+    save: Annotated[bool, typer.Option(help="将有依据的选项写入作业草稿")] = False,
+    submit: Annotated[bool, typer.Option(help="整卷均有答案且确认后保存并提交")] = False,
 ) -> None:
-    """转写听力材料与问题，核对选项并解释原文依据。"""
+    """读知到听力作业或本地录音，预览并核对答案。"""
+    from zhs.cli.services.listening_homework import run_listening_homework
     from zhs.cli.services.listening_service import run_listening_practice
     from zhs.exceptions import ZhsError
 
-    options = [text.strip() for text in option]
-    if len(options) < 2 or not all(options):
-        raise typer.BadParameter("至少提供两个非空选项", param_hint="--option")
-    if answer is not None and answer > len(options):
-        raise typer.BadParameter(f"请输入 1 到 {len(options)} 之间的序号", param_hint="--answer")
-
     try:
+        if url is not None:
+            if material is not None or question_audio is not None or option is not None or answer is not None:
+                raise typer.BadParameter("作业链接模式会从页面取得题目和选项", param_hint="--url")
+            if (inspect_only and (save or submit)) or (save and submit):
+                raise typer.BadParameter("读取、暂存和提交模式只能选择一种", param_hint="--inspect/--save/--submit")
+            run_listening_homework(
+                ConfigManager().load(),
+                url,
+                transcription_model,
+                export=export,
+                inspect_only=inspect_only,
+                save=save,
+                submit=submit,
+            )
+            return
+        if export is not None or inspect_only or save or submit:
+            raise typer.BadParameter("作业读取、导出和保存需要作业链接", param_hint="--url")
+        if material is None or question_audio is None:
+            raise typer.BadParameter(
+                "请提供作业链接，或同时提供材料与问题文件", param_hint="--material/--question-audio"
+            )
+        options = [text.strip() for text in option or []]
+        if len(options) < 2 or not all(options):
+            raise typer.BadParameter("至少提供两个非空选项", param_hint="--option")
+        if answer is not None and answer > len(options):
+            raise typer.BadParameter(f"请输入 1 到 {len(options)} 之间的序号", param_hint="--answer")
         config = ConfigManager().load()
         run_listening_practice(config.ai, material, question_audio, options, answer, transcription_model)
     except ZhsError as exc:
