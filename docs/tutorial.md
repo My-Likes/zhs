@@ -421,6 +421,26 @@ zhs homework -c 1000008156 --max-submit 3
 
 ### 6.5 听力练习
 
+#### 从知到作业链接读取
+
+先在电脑上登录知到，然后从网页版打开要练习的作业，复制答题页地址。`--inspect` 会读取大题、小题、选项及听力附件。`--export` 需要一个尚不存在的目录，导出的 `questions.json` 会记录题目、选项和对应的音频文件名。
+
+```bash
+uv run zhs login --show-in-terminal
+uv run zhs listen --url "你的知到作业答题页链接" --inspect --export listening-files
+```
+
+配置下方说明的 AI 接口后，可预览答案或把选项保存到草稿。支持带音频的单选题和判断题。
+
+```bash
+uv run zhs listen --url "你的知到作业答题页链接"
+uv run zhs listen --url "你的知到作业答题页链接" --save
+```
+
+模型会引用转写原文。音频取不到、题型不支持或原文依据无法核对时，会显示具体题号并跳过。`--save` 按选项 ID 写入有依据的答案，整卷有答案时更新暂存进度。`--submit` 仅在整卷答案齐全且你在终端确认后提交。遇到平台验证时，在网页完成验证后再运行。
+
+#### 使用本地文件
+
 1. 准备两份本地文件。一份是完整听力材料，另一份是点击题目音频图标后播放的问题。两份文件都可使用 MP3、M4A、WAV、MP4 等音频容器，或 UTF-8 TXT 转写文本。音频文件每份最多 25 MB。
 2. 在 `~/.zhs/config.toml` 的 `[ai]` 填写 `api_key`、`base_url` 和解析用的 `model`。也可以使用 `OPENAI_API_KEY`，此时可通过 `OPENAI_BASE_URL` 指定服务地址。使用音频时，服务商需要同时提供语音转写与聊天补全接口。默认语音模型是 `gpt-transcribe`，可以用 `--transcription-model` 指定服务商支持的模型。
 3. 按当前页面顺序传入每个选项的完整文字。智慧树可能随机排列选项，命令里的 `--answer` 是你当前输入的 1 起始序号。
