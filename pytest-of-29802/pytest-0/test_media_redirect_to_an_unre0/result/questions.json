@@ -1,0 +1,14 @@
+{
+  "title": "听力单元测试",
+  "questions": [
+    {
+      "number": "1.1",
+      "question": "请点击题干播放第 1 题",
+      "options": [
+        "Before his final year.",
+        "After graduation."
+      ],
+      "error": "附件未提供受支持的智慧树 HTTPS 音频地址。"
+    }
+  ]
+}
