@@ -639,3 +639,15 @@ API 参考：`.temp/questions_bank.md`
 - CI：pytest 1327 passed；ruff check / format、mypy（171 files）通过
 
 
+
+## 知到考试 — 实考复盘：开考验证码、flag 语义、听力复合题
+- 实测：2026-12-19 一场 41 题/100 分的英语视听说考试（含 32 道带音频的单选/多选、2 组阅读材料题、7 组听力材料题），全程用 ExamWorker 保存答案后手动交卷，得分 90.5
+- 修复：
+  - **已开考考试被排除**：`ExamListResult.pending` 原以 `studentEndTime is None` 判定未结束，但考试一经开启服务端即写入 `studentEndTime`（开考时间+时限），导致进行中的考试永远不处理。改为按 `studentEndTime` 与当前时间比较
+  - **已完成考试查不到**：`getStudentFinalExam` 的 `flag=0` 服务端固定返回空数组；网页“已上交”实际传 `flag=2`（与作业一致）。scanner / 文档 / 注释统一改为 `flag=2`
+  - **doExam 返回 `msg=3`**：这是开考验证码未通过（“验证码是否通过异常 stuExamid”），与参数、密钥、请求头无关。新增 `exam_get_captcha`（changeCodeImg）/ `exam_verify_captcha`（codeImgIsRight），`run_exam` 遇 `msg=3` 自动取图 → 视觉模型识别 → 校验 → 重新取卷，最多 5 次；非 `msg=3` 的错误原样抛出
+  - **阅读材料题误入听力分支**：原逻辑把所有带子题的复合题都当听力，阅读题（无 `listenData`）会被要求下载不存在的音频。改为只有带 `listenData` 的复合题按听力处理，其余子题并入普通题
+  - 移除 `run_zhidao_exam_by_course` 中“未开考则跳过”的前置判断：验证码流程本身即开考入口
+- 文档：`get-student-final-exam.yaml` 更正 flag 语义；新增 `change-code-img.yaml`、`code-img-is-right.yaml`
+- Test：新增 `TestSplitQuestions`（听力/阅读拆分）、`TestOpenExamCaptcha`（msg=3 过码、失败重试、其他错误透传）、`test_keeps_started_exam_before_personal_deadline`；考试相关 74 passed；ruff 通过
+- 已知限制：交卷后平台关闭试卷查看（`reviewType=0`，`checkAnswerSheetInfo` 返回“只有作业才允许查看答案”），只能取到总分与本人作答，无法取得逐题对错

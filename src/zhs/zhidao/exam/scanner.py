@@ -5,7 +5,7 @@ API: getStudentFinalExam（AES-128-CBC 加密，exam_key，无 dateFormate）
 
 与知到作业 HomeworkScanner 的主要区别：
 - 作业使用 getStudentHomework（flag=1 未提交/2 已提交），rt 为 {studentHomeworkList}
-- 考试使用 getStudentFinalExam（flag=1 未完成/0 已完成），rt 为数组
+- 考试使用 getStudentFinalExam（flag=1 未完成/2 已完成），rt 为数组
 - 考试无分页参数，作业有 pageSize/pageNum
 - 考试需 SSO 认证 taurusexam-api 域名（与作业的 studentexam-api 不同）
 """
@@ -48,7 +48,7 @@ class ExamScanner:
         """
         self._ensure_sso()
         uncompleted = self._get_student_final_exam(recruit_id, course_id, flag=1)
-        completed = self._get_student_final_exam(recruit_id, course_id, flag=0)
+        completed = self._get_student_final_exam(recruit_id, course_id, flag=2)
 
         logger.info(
             f"课程 {course_id}: 扫描到 {len(uncompleted)} 个未完成考试, "
@@ -71,7 +71,7 @@ class ExamScanner:
         Args:
             recruit_id: 招募 ID
             course_id: 课程 ID
-            flag: 1=未完成考试, 0=已完成考试
+            flag: 1=未完成考试, 2=已完成考试
 
         Returns:
             ExamInfo 列表（API 异常时返回空列表）

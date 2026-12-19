@@ -342,9 +342,25 @@ class ZhsSession:
         Args:
             course_id: 课程 ID
             recruit_id: 招募 ID
-            flag: 1=未完成考试, 0=已完成考试
+            flag: 1=未完成考试, 2=已完成考试（0 固定返回空）
         """
         return self._exam_api.get_student_final_exam(course_id, recruit_id, flag)
+
+    def exam_get_captcha(self) -> dict[str, Any]:
+        """获取开考验证码图片（changeCodeImg）
+
+        Returns:
+            含 ``keyCaptchaKey`` 与 ``url``（data URI base64 JPEG）的字典
+        """
+        return self._exam_api.get_exam_captcha()
+
+    def exam_verify_captcha(self, user_code: str, captcha_key: str, stu_exam_id: str) -> bool:
+        """校验开考验证码（codeImgIsRight），通过后才能 doExam
+
+        Returns:
+            True 表示验证通过
+        """
+        return self._exam_api.verify_exam_captcha(user_code, captcha_key, stu_exam_id)
 
     def exam_get_save_answer_lock_result(
         self,

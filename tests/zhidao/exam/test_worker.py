@@ -15,6 +15,7 @@ import pytest
 
 from zhs.cache.zhidao_cache import ZhidaoHomeworkCache
 from zhs.config import AppConfig, ExamConfig
+from zhs.exceptions import ApiError, ZhsError
 from zhs.session import ZhsSession
 from zhs.zhidao.exam.models import ExamInfo
 from zhs.zhidao.exam.worker import ExamWorker
@@ -35,7 +36,9 @@ def _make_mock_session() -> MagicMock:
 
 def _make_config() -> AppConfig:
     """创建测试配置"""
-    return AppConfig(exam=ExamConfig(delay_min=3.0, delay_max=5.0))
+    from zhs.config import AIConfig
+
+    return AppConfig(exam=ExamConfig(delay_min=3.0, delay_max=5.0), ai=AIConfig(api_key="test-key"))
 
 
 def _make_cache(tmp_path: Path | None = None) -> ZhidaoHomeworkCache:
@@ -136,6 +139,114 @@ def _make_do_exam_response(questions: list[HomeworkQuestion]) -> dict[str, objec
 # ---------------------------------------------------------------------------
 # _save_answer 测试
 # ---------------------------------------------------------------------------
+
+
+class TestSplitQuestions:
+    """听力复合题与阅读材料题的拆分"""
+
+    @staticmethod
+    def _detail(top_questions: list[dict[str, object]]) -> object:
+        from zhs.zhidao.exam.models import ExamDetail
+
+        return ExamDetail.model_validate({"examBase": {"workExamParts": [{"questionDtos": top_questions}]}})
+
+    @staticmethod
+    def _child(eid: str) -> dict[str, object]:
+        return {
+            "eid": eid,
+            "questionType": {"id": 1, "name": "单选题"},
+            "questionOptions": [{"id": 1, "content": "A"}, {"id": 2, "content": "B"}],
+            "questionScore": "1",
+        }
+
+    def test_composite_with_audio_goes_to_listening(self) -> None:
+        """带 listenData 的复合题：子题按听力题处理"""
+        session = _make_mock_session()
+        worker = ExamWorker(session, _make_config(), _make_cache())
+        detail = self._detail(
+            [
+                {
+                    "eid": "parent-l",
+                    "questionType": {"id": 10, "name": "听力训练"},
+                    "listenId": 4749859,
+                    "listenData": {"id": 4749859, "url": "https://example.com/a.mp3"},
+                    "questionChildrens": [self._child("c1"), self._child("c2")],
+                }
+            ]
+        )
+        normal, listening = worker._split_questions(detail)
+        assert [q.eid for q in normal] == []
+        assert [item.question.eid for item in listening] == ["c1", "c2"]
+
+    def test_composite_without_audio_goes_to_normal(self) -> None:
+        """阅读材料题（无 listenData）：子题走普通题流程，材料在父题题干"""
+        session = _make_mock_session()
+        worker = ExamWorker(session, _make_config(), _make_cache())
+        detail = self._detail(
+            [
+                {
+                    "eid": "parent-r",
+                    "name": "<p>Once you're prepared...</p>",
+                    "questionType": {"id": 9, "name": "阅读"},
+                    "listenId": None,
+                    "listenData": None,
+                    "questionChildrens": [self._child("r1"), self._child("r2")],
+                }
+            ]
+        )
+        normal, listening = worker._split_questions(detail)
+        assert [q.eid for q in normal] == ["r1", "r2"]
+        assert listening == []
+
+
+class TestOpenExamCaptcha:
+    """doExam 返回 msg=3（开考验证码未通过）时的自动过码"""
+
+    @patch("zhs.zhidao.exam.worker.time.sleep")
+    def test_msg3_triggers_captcha_then_refetches(self, mock_sleep: MagicMock) -> None:
+        """首次 doExam 抛 msg=3 → 过码 → 重新取卷成功"""
+        session = _make_mock_session()
+        session.exam_do.side_effect = [
+            ApiError(code=-1, message="3"),
+            _make_do_exam_response([_make_question()]),
+        ]
+        session.exam_get_captcha.return_value = {"keyCaptchaKey": "k1", "url": "data:image/jpg;base64,AAAA"}
+        session.exam_verify_captcha.return_value = True
+        worker = ExamWorker(session, _make_config(), _make_cache())
+        worker._recognize_captcha = MagicMock(return_value="0270")  # type: ignore[method-assign]
+
+        saved = worker.run_exam(_make_exam(), "10002", "1000")
+
+        assert saved == 1
+        assert session.exam_do.call_count == 2
+        session.exam_verify_captcha.assert_called_once_with("0270", "k1", "exam0001")
+
+    @patch("zhs.zhidao.exam.worker.time.sleep")
+    def test_msg3_captcha_fail_raises(self, mock_sleep: MagicMock) -> None:
+        """验证码始终不通过时抛 ZhsError，不再继续取卷"""
+        session = _make_mock_session()
+        session.exam_do.side_effect = ApiError(code=-1, message="3")
+        session.exam_get_captcha.return_value = {"keyCaptchaKey": "k", "url": "data:image/jpg;base64,AAAA"}
+        session.exam_verify_captcha.return_value = False
+        worker = ExamWorker(session, _make_config(), _make_cache())
+        worker._recognize_captcha = MagicMock(return_value="0000")  # type: ignore[method-assign]
+
+        with pytest.raises(ZhsError, match="开考验证码"):
+            worker.run_exam(_make_exam(), "10002", "1000")
+        # 校验失败会换一张验证码重试，共 attempts 次
+        assert session.exam_verify_captcha.call_count == 5
+        assert session.exam_do.call_count == 1  # 未通过前不重复取卷
+
+    @patch("zhs.zhidao.exam.worker.time.sleep")
+    def test_other_api_error_is_reraised(self, mock_sleep: MagicMock) -> None:
+        """非 msg=3 的错误（如已交卷 msg=4）原样抛出，不触发过码"""
+        session = _make_mock_session()
+        session.exam_do.side_effect = ApiError(code=-1, message="4")
+        worker = ExamWorker(session, _make_config(), _make_cache())
+
+        with pytest.raises(ApiError):
+            worker.run_exam(_make_exam(), "10002", "1000")
+        session.exam_get_captcha.assert_not_called()
 
 
 class TestExamWorkerSaveAnswer:

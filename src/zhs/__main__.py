@@ -464,6 +464,7 @@ def exam(
     ai_class: int | None = typer.Option(None, "--ai-class", help="AI 课程 classId"),  # noqa: B008
     submit: bool = typer.Option(False, "--submit", help="答题后提交考试（默认不提交）"),  # noqa: B008
     no_question_bank: bool = typer.Option(False, "--no-question-bank", help="不查询题库"),  # noqa: B008
+    transcription_model: str = typer.Option("gpt-transcribe", "--transcription-model", help="听力题转写模型"),  # noqa: B008
     proxy: str | None = typer.Option(None, "--proxy", help="代理"),  # noqa: B008
     debug: bool = typer.Option(False, "-d", "--debug", help="调试模式"),  # noqa: B008
     console_log: bool = typer.Option(False, "--console-log", help="日志输出到控制台"),  # noqa: B008
@@ -502,7 +503,9 @@ def exam(
             raise typer.Exit(1)
         for c in course:
             try:
-                _run_zhidao_exam_by_course(session, config, c, submit=submit)
+                _run_zhidao_exam_by_course(
+                    session, config, c, submit=submit, transcription_model=transcription_model
+                )
             except Exception as e:
                 logger.error(f"课程 {c} 考试处理失败: {e}")
                 print(f"课程 {c} 考试处理失败: {e}")

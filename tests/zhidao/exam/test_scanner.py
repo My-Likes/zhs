@@ -108,14 +108,14 @@ class TestScanExams:
         scanner.scan_exams(recruit_id="10002", course_id=654321)
 
         assert session.exam_list.call_count == 2
-        # 第一次 flag=1（未完成），第二次 flag=0（已完成）
+        # 第一次 flag=1（未完成），第二次 flag=2（已完成；flag=0 固定返回空）
         first_call = session.exam_list.call_args_list[0]
         second_call = session.exam_list.call_args_list[1]
         # scanner 调用: exam_list(course_id, recruit_id, flag=flag)
         assert first_call.args[0] == 654321  # course_id
         assert first_call.args[1] == "10002"  # recruit_id
         assert first_call.kwargs["flag"] == 1
-        assert second_call.kwargs["flag"] == 0
+        assert second_call.kwargs["flag"] == 2
 
     def test_scan_handles_api_error_gracefully(self) -> None:
         """API 异常时返回空列表（不抛出）"""
@@ -150,3 +150,25 @@ class TestFilterPending:
         assert pending[0].id == "e1"
         assert pending[1].id == "e2"
         assert pending[2].id == "e3"
+
+    def test_keeps_started_exam_before_personal_deadline(self) -> None:
+        """已开考考试带 studentEndTime（=开考时间+时限），未到期时仍应待处理"""
+        from datetime import datetime, timedelta
+
+        from zhs.zhidao.exam.models import ExamListResult
+
+        future = (datetime.now() + timedelta(hours=1)).strftime("%Y-%m-%d %H:%M:%S")
+        past = (datetime.now() - timedelta(hours=1)).strftime("%Y-%m-%d %H:%M:%S")
+        running = _make_exam_dict("e-run", state=2, remain=1)
+        running["studentStartTime"] = past
+        running["studentEndTime"] = future
+        expired = _make_exam_dict("e-old", state=2, remain=1)
+        expired["studentStartTime"] = past
+        expired["studentEndTime"] = past
+
+        result = ExamListResult(
+            uncompleted=[ExamInfo.from_api(running), ExamInfo.from_api(expired)],
+            completed=[],
+        )
+        pending_ids = [e.id for e in result.pending]
+        assert pending_ids == ["e-run"]

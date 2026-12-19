@@ -189,6 +189,7 @@ def run_zhidao_exam_by_course(
     config: AppConfig,
     course_id_str: str,
     submit: bool = False,
+    transcription_model: str = "gpt-transcribe",
 ) -> None:
     """按 courseId 运行知到考试（扫描 + 锁检查，能答题则开始）
 
@@ -224,7 +225,14 @@ def run_zhidao_exam_by_course(
         return
 
     logger.info(f"匹配到课程: {matched.course_name} (courseId={target_course_id}, recruitId={matched.recruit_id})")
-    run_zhidao_exam(session, config, str(matched.recruit_id), target_course_id, submit=submit)
+    run_zhidao_exam(
+        session,
+        config,
+        str(matched.recruit_id),
+        target_course_id,
+        submit=submit,
+        transcription_model=transcription_model,
+    )
 
 
 def run_zhidao_exam(
@@ -233,15 +241,16 @@ def run_zhidao_exam(
     recruit_id: str,
     course_id: int,
     submit: bool = False,
+    transcription_model: str = "gpt-transcribe",
 ) -> None:
     """运行知到课程考试（扫描 + 锁检查，能答题则开始）
 
     流程：
     1. 扫描未完成考试（getStudentFinalExam flag=1）
-    2. 逐个查询锁状态（getSaveAnswerLockResult）
-       - state=0 未锁死 → 获取 schoolId → doExam → 生成答案 → saveStudentAnswer
-       - state=1 锁死 → 提示用户手动开启考试后重试
-    3. 无心跳。submit=True 时自动提交，否则提示用户手动提交。
+    2. 逐个获取试卷（doExam）；若返回 msg=3（开考验证码未通过），
+       自动获取验证码图片 → 识别 → codeImgIsRight 校验 → 重新取卷
+    3. 获取 schoolId → 生成答案 → saveStudentAnswer
+    4. 无心跳。submit=True 时自动提交，否则提示用户手动提交。
 
     Args:
         recruit_id: 招募 ID
@@ -280,16 +289,12 @@ def run_zhidao_exam(
         llm = init_llm(config)
         bank = init_question_bank(config, scope="zhidao_exam", llm=llm)
         cache = ZhidaoHomeworkCache()
-        worker = ExamWorker(session, config, cache, llm=llm, question_bank=bank)
+        worker = ExamWorker(
+            session, config, cache, llm=llm, question_bank=bank, transcription_model=transcription_model
+        )
 
         # 逐题做题
         for exam in result.pending:
-            # 检查考试是否已开启（studentStartTime 或 progressType=2 或 state=2）
-            if not exam.is_started:
-                logger.warning(f"{exam.exam_name}: 考试未开启，请手动开启后重试")
-                print(f"    {msg_warn(f'{exam.exam_name}: 考试未开启，请手动开启后重试')}")
-                continue
-
             try:
                 worker.run_exam(exam, recruit_id, school_id, submit=submit)
             except Exception as e:

@@ -1,0 +1,35 @@
+tags: [知到-考试]
+summary: 获取开考验证码图片
+operationId: changeCodeImg
+description: |
+  网页点击“开始考试”前弹出 4 位图形验证码。返回 data URI（`data:image/jpg;base64,...`）
+  与 `keyCaptchaKey`，随后调用 codeImgIsRight 校验。
+  未通过校验时 `doExam` 返回 `status=-1, msg="3"`（“验证码是否通过异常 stuExamid”）。
+x-zhs-service: taurusexam
+x-zhs-status: confirmed
+x-zhs-evidence:
+  capturedAt: 2026-12-19
+x-zhs-crypto:
+  key: exam_key
+  iv: 1g3qqdh4jvbskb9x
+  cipherField: secretStr
+  plaintextIn: json
+  plainSchema:
+    type: object
+responses:
+  '200':
+    description: 成功（`status == "200"`），结果在 `rt`
+    content:
+      application/json:
+        schema:
+          type: object
+          properties:
+            rt:
+              type: object
+              properties:
+                keyCaptchaKey:
+                  type: string
+                  example: <uuid>
+                url:
+                  type: string
+                  description: base64 JPEG 的 data URI

@@ -5,7 +5,7 @@
 - ExamListResult: 考试列表查询结果（未完成 + 已完成）
 
 与知到作业 HomeworkItem 的主要区别：
-- flag 含义不同：考试 flag=1=未完成/0=已完成，作业 flag=1=未提交/2=已提交
+- flag 含义相同：考试与作业均为 flag=1=未完成/未提交、flag=2=已完成/已提交（考试 flag=0 固定返回空）
 - 考试有时限 limitTime（分钟），作业无时限
 - 考试有剩余次数 faStudentExamRemainCount，作业用 backNum（重做次数）
 - 考试有学生开考/结束时间 studentStartTime/EndTime，作业无
@@ -14,7 +14,10 @@
 
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+from zhs.cli.services.listening_media import AudioAttachment
+from zhs.zhidao.homework.models import HomeworkQuestion
 
 
 class ExamInfo(BaseModel):
@@ -96,11 +99,11 @@ class ExamInfo(BaseModel):
 class ExamListResult(BaseModel):
     """考试列表查询结果
 
-    封装 getStudentFinalExam 两次调用（flag=1 未完成 + flag=0 已完成）的结果。
+    封装 getStudentFinalExam 两次调用（flag=1 未完成 + flag=2 已完成）的结果。
     """
 
     uncompleted: list[ExamInfo] = Field(default=[], description="未完成考试列表（flag=1）")
-    completed: list[ExamInfo] = Field(default=[], description="已完成考试列表（flag=0）")
+    completed: list[ExamInfo] = Field(default=[], description="已完成考试列表（flag=2）")
 
     model_config = {"populate_by_name": True}
 
@@ -111,5 +114,62 @@ class ExamListResult(BaseModel):
 
     @property
     def pending(self) -> list[ExamInfo]:
-        """待处理考试：未开考(state=1)或已开考未提交(state=2)，且考试未结束(studentEndTime为空)"""
-        return [e for e in self.uncompleted if e.state in (1, 2) and e.student_end_time is None]
+        """待处理考试：未开考(state=1)或已开考未提交(state=2)，且尚未到个人截止时间
+
+        Note:
+            考试一经开启，服务端即写入 ``studentEndTime``（= studentStartTime + limitTime），
+            因此不能以 ``studentEndTime`` 为空判断“未结束”，否则已开考的考试永远被排除。
+            这里按 ``studentEndTime`` 与当前时间比较；解析失败时视为仍可作答。
+        """
+        from datetime import datetime
+
+        now = datetime.now()
+        result: list[ExamInfo] = []
+        for e in self.uncompleted:
+            if e.state not in (1, 2):
+                continue
+            if e.student_end_time:
+                try:
+                    end = datetime.strptime(e.student_end_time, "%Y-%m-%d %H:%M:%S")
+                except ValueError:
+                    end = None
+                if end is not None and end <= now:
+                    continue
+            result.append(e)
+        return result
+
+
+class ExamQuestion(HomeworkQuestion):
+    """考试题目（含听力复合题：子题、音频附件与材料音频 listenId）。"""
+
+    attachments: list[AudioAttachment] | None = Field(None, alias="questionDatas")
+    children: list["ExamQuestion"] | None = Field(None, alias="questionChildrens")
+    listen_id: int | None = Field(None, alias="listenId")
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def _null_name(cls, value: object) -> object:
+        return "" if value is None else value
+
+    @field_validator("question_options", mode="before")
+    @classmethod
+    def _empty_options(cls, value: object) -> object:
+        return [] if value is None else value
+
+
+class ExamPart(BaseModel):
+    """考试题目分组（doExam 的 workExamParts 条目）。"""
+
+    question_dtos: list[ExamQuestion] = Field(default=[], alias="questionDtos")
+
+
+class ExamPaper(BaseModel):
+    """试卷结构（只需题目部分）。"""
+
+    work_exam_parts: list[ExamPart] = Field(default=[], alias="workExamParts")
+
+
+class ExamDetail(BaseModel):
+    """doExam 返回值中与题目相关的部分（rt.examBase）。"""
+
+    exam_base: ExamPaper = Field(alias="examBase")

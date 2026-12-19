@@ -53,7 +53,11 @@ class ZhidaoExamApi:
         Args:
             course_id: 课程 ID
             recruit_id: 招募 ID（课程注册 ID）
-            flag: 1=未完成考试, 0=已完成考试
+            flag: 1=未完成考试, 2=已完成考试
+
+        Note:
+            考试列表页的“已上交”标签实际传 ``flag=2``（与作业的 getStudentHomework
+            一致）；``flag=0`` 服务端固定返回空数组，不能用来查已完成考试。
 
         Returns:
             rt 数组（考试列表），每个元素为考试信息字典
@@ -67,6 +71,45 @@ class ZhidaoExamApi:
         result = self._query.query("zhidao_exam", url, data)
         rt: list[dict[str, Any]] = result["rt"]
         return rt
+
+    def get_exam_captcha(self) -> dict[str, Any]:
+        """获取开考验证码（changeCodeImg）
+
+        Returns:
+            rt 对象，含 ``keyCaptchaKey`` 与 ``url``（``data:image/jpg;base64,...``）
+        """
+        url = f"{self._base}/taurusExam/gateway/t/v1/common/changeCodeImg"
+        result = self._query.query("zhidao_exam", url, {})
+        rt: dict[str, Any] = result["rt"]
+        return rt
+
+    def verify_exam_captcha(
+        self,
+        user_code: str,
+        captcha_key: str,
+        stu_exam_id: str,
+    ) -> bool:
+        """校验开考验证码（codeImgIsRight）
+
+        网页在点击“开始考试”前必须通过该验证；未通过时 ``doExam`` 返回
+        ``status=-1, msg="3"``（“验证码是否通过异常 stuExamid”）。
+
+        Args:
+            user_code: 用户输入的 4 位验证码
+            captcha_key: changeCodeImg 返回的 ``keyCaptchaKey``
+            stu_exam_id: 学生考试记录 ID（加密后的 stuExamId）
+
+        Returns:
+            ``rt``，True 表示验证通过
+        """
+        url = f"{self._base}/taurusExam/gateway/t/v1/common/codeImgIsRight"
+        data = {
+            "userCode": user_code,
+            "captchaKey": captcha_key,
+            "encryptedStuExamId": stu_exam_id,
+        }
+        result = self._query.query("zhidao_exam", url, data)
+        return bool(result.get("rt"))
 
     def get_save_answer_lock_result(
         self,

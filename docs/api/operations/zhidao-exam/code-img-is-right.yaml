@@ -1,0 +1,42 @@
+tags: [知到-考试]
+summary: 校验开考验证码
+operationId: codeImgIsRight
+description: |
+  校验用户输入的开考验证码；通过后同一会话才能 `doExam`。
+  `rt` 为布尔值，true 表示通过。验证码一次性，失败需重新 changeCodeImg。
+x-zhs-service: taurusexam
+x-zhs-status: confirmed
+x-zhs-evidence:
+  capturedAt: 2026-12-19
+x-zhs-crypto:
+  key: exam_key
+  iv: 1g3qqdh4jvbskb9x
+  cipherField: secretStr
+  plaintextIn: json
+  plainSchema:
+    type: object
+    required: [userCode, captchaKey, encryptedStuExamId]
+    properties:
+      userCode:
+        type: string
+        description: 4 位验证码（区分大小写）
+      captchaKey:
+        type: string
+        description: changeCodeImg 返回的 keyCaptchaKey
+      encryptedStuExamId:
+        type: string
+        description: 学生考试记录 ID（列表项 id，即 stuExamId）
+  example:
+    userCode: KnCr
+    captchaKey: <keyCaptchaKey>
+    encryptedStuExamId: <stuExamId>
+responses:
+  '200':
+    description: 成功，`rt` 为 true/false
+    content:
+      application/json:
+        schema:
+          type: object
+          properties:
+            rt:
+              type: boolean

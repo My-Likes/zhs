@@ -2,7 +2,9 @@ tags: [知到-考试]
 summary: 获取考试列表
 operationId: getStudentFinalExam
 description: |
-  `flag=1` 未完成考试、`flag=0` 已完成考试。考试作答流程的第一步。
+  `flag=1` 未完成考试、`flag=2` 已完成考试。考试作答流程的第一步。
+  注意：`flag=0` 服务端固定返回空数组（2026-12-19 实测），不能用于查询已完成考试；
+  网页“已上交”标签实际传 `flag=2`，与作业 getStudentHomework 一致。
 x-zhs-service: taurusexam
 x-zhs-status: confirmed
 x-zhs-evidence:
@@ -24,8 +26,8 @@ x-zhs-crypto:
         description: 招募 ID
       flag:
         type: integer
-        enum: [0, 1]
-        description: 1=未完成，0=已完成
+        enum: [1, 2]
+        description: 1=未完成，2=已完成（0 固定返回空数组）
   example:
     courseId: <courseId>
     recruitId: '<recruitId>'
